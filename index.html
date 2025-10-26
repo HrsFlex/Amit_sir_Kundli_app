@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personalized Numerology Calculator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the Lo Shu Grid and general aesthetics */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+        
+        /* The Lo Shu Grid Cell styles for the main screen view (using CSS Grid) */
+        .grid-cell {
+            min-width: 3rem;
+            min-height: 3rem;
+            display: flex;
+            flex-direction: column; 
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #e5e5e5;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #1f2937;
+            background-color: #ffffff;
+            transition: all 0.2s ease;
+            padding: 0.5rem;
+        }
+        
+        /* Highlight for digits found in the DOB */
+        .grid-cell.dob-active {
+            background-color: #d1fae5; 
+            color: #059669; 
+            border-color: #059669;
+        }
+        
+        /* Specific Lo Shu Grid Layout (3x3) */
+        #losu-grid {
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            aspect-ratio: 1 / 1;
+            max-width: 300px;
+            margin: 0 auto;
+        }
+
+        /* --- PRINT STYLES (For PDF Download) --- */
+        @media print {
+            /* 1. Ensure the main container is visible and full-width */
+            .w-full.max-w-4xl {
+                max-width: none !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background-color: white !important;
+            }
+
+            /* 2. Hide all interactive and input elements */
+            .print\:hidden {
+                display: none !important;
+            }
+            
+            /* 3. Ensure results section is displayed correctly */
+            #results {
+                display: block !important;
+                padding-top: 0 !important;
+                margin-top: 0 !important;
+                border-top: none !important;
+            }
+            
+            /* 4. Set body background to white for clean printing */
+            body {
+                background-color: white !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            /* 5. Ensure the grid uses block layout when printing */
+            #losu-grid {
+                display: grid !important;
+            }
+
+            /* 6. Enforce 100% width on results children for cleaner columns */
+            .lg\:col-span-2 {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4 sm:p-8">
+
+    <div class="w-full max-w-4xl bg-white shadow-2xl rounded-xl p-6 md:p-10">
+        <header class="text-center mb-8 print:hidden">
+            <h1 class="text-4xl font-extrabold text-gray-900 mb-2">Numerology Life Path Analyzer</h1>
+            <p class="text-gray-500">Calculate your core numbers based on your name, DOB, and gender.</p>
+        </header>
+
+        <!-- Input Form (Hidden during print) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 print:hidden">
+            <!-- Full Name -->
+            <div class="md:col-span-1">
+                <label for="fullName" class="block text-sm font-medium text-gray-700 mb-1">1. Full Name</label>
+                <input type="text" id="fullName" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500" placeholder="e.g., Jane Doe" required>
+            </div>
+
+            <!-- Date of Birth -->
+            <div class="md:col-span-1">
+                <label for="dob" class="block text-sm font-medium text-gray-700 mb-1">2. Date of Birth (DD/MM/YYYY)</label>
+                <input type="text" id="dob" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500" placeholder="e.g., 21/05/1990" pattern="\d{2}/\d{2}/\d{4}" title="Format: DD/MM/YYYY" required>
+            </div>
+
+            <!-- Gender -->
+            <div class="md:col-span-1">
+                <label class="block text-sm font-medium text-gray-700 mb-2">3. Gender</label>
+                <div class="flex space-x-4">
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="radio" name="gender" value="Male" class="form-radio text-green-600 h-4 w-4" required>
+                        <span class="ml-2 text-gray-700">Male</span>
+                    </label>
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="radio" name="gender" value="Female" class="form-radio text-green-600 h-4 w-4" required>
+                        <span class="ml-2 text-gray-700">Female</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+        
+        <button id="calculateBtn" class="w-full bg-green-600 text-white py-3 rounded-xl text-lg font-semibold hover:bg-green-700 transition duration-150 ease-in-out shadow-md hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 print:hidden">
+            Calculate Your Numbers
+        </button>
+
+        <!-- Results Display Area -->
+        <div id="results" class="mt-10 pt-8 border-t border-gray-200 hidden">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">Your Numerology Profile</h2>
+
+            <!-- Export Options (Hidden during print) -->
+            <div class="flex justify-center space-x-4 mb-8 print:hidden">
+                <button id="exportWordBtn" class="flex items-center space-x-2 bg-red-600 text-white py-2 px-4 rounded-lg text-base font-semibold hover:bg-red-700 transition duration-150 ease-in-out shadow-md focus:outline-none focus:ring-2 focus:ring-red-500">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    Export to DOCX
+                </button>
+            </div>
+            <!-- End Export Options -->
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Lo Shu Grid (Visual Result) -->
+                <div class="lg:col-span-1 bg-gray-50 p-6 rounded-xl shadow-inner">
+                    <h3 class="text-xl font-semibold text-gray-700 mb-4 text-center">1. Lo Shu Grid (Based on DOB)</h3>
+                    <div id="losu-grid" class="grid border-4 border-green-600 rounded-lg overflow-hidden mx-auto">
+                        <!-- Grid cells will be populated by JS -->
+                    </div>
+                    <!-- Updated text to reflect combined label/number -->
+                    <p class="text-center text-sm text-gray-500 mt-2">DOB digits (Green background), Core numbers (e.g., 5CN, 5DN, 5KN).</p>
+                    
+                    <!-- Missing Numbers Display -->
+                    <div id="missingNumbers" class="text-center text-base mt-4 p-3 bg-white rounded-lg border border-gray-200 shadow-sm">
+                        <!-- Missing numbers will be populated here by JS -->
+                        <p class="text-gray-500">Enter your details to see missing numbers...</p>
+                    </div>
+                </div>
+
+                <!-- Core Numbers (Calculation Results) - REORDERED -->
+                <div class="lg:col-span-2 space-y-4">
+                    
+                    <!-- 1. Core Number (CN) -->
+                    <div class="bg-purple-50 p-4 rounded-xl shadow">
+                        <h4 class="text-lg font-medium text-purple-800 flex justify-between items-center">
+                            <span class="font-bold">1. Core Number (CN)</span>
+                            <span id="coreNumberResult" class="text-3xl font-extrabold text-purple-600">-</span>
+                        </h4>
+                        <p class="text-sm text-purple-700">Calculated by summing the digits of the Day ($D+D$ formula, reduced).</p>
+                    </div>
+                    
+                    <!-- 2. Destiny Number (DN) -->
+                    <div class="bg-red-50 p-4 rounded-xl shadow">
+                        <h4 class="text-lg font-medium text-red-800 flex justify-between items-center">
+                            <span class="font-bold">2. Destiny Number (DN)</span>
+                            <span id="destinyNumberResult" class="text-3xl font-extrabold text-red-600">-</span>
+                        </h4>
+                        <p class="text-sm text-red-700">Calculated by summing all 8 digits of your DOB ($D+D+M+M+Y+Y+Y+Y$ formula, reduced).</p>
+                    </div>
+                    
+                    <!-- 3. Kuan Number (KN) -->
+                    <div class="bg-yellow-50 p-4 rounded-xl shadow">
+                        <h4 class="text-lg font-medium text-yellow-800 flex justify-between items-center">
+                            <span class="font-bold">3. Kuan Number (KN)</span>
+                            <span id="kuanNumberResult" class="text-3xl font-extrabold text-yellow-600">-</span>
+                        </h4>
+                        <p class="text-sm text-yellow-700" id="knFormula">Calculated based on your birth year and gender-specific formula.</p>
+                    </div>
+
+                    <!-- 4. Name Sum (NS) - Chaldean Method -->
+                    <div class="bg-blue-50 p-4 rounded-xl shadow">
+                        <h4 class="text-lg font-medium text-blue-800 flex justify-between items-center">
+                            <span class="font-bold">4. Name Sum (NS) - Chaldean Method</span>
+                            <span id="nameSumResult" class="text-3xl font-extrabold text-blue-600">-</span>
+                        </h4>
+                        <p class="text-sm text-blue-700 mb-2">Total numerical value of all name parts (sum is NOT reduced).</p>
+                        <button onclick="toggleBreakdown('name-breakdown')" class="text-sm text-blue-600 hover:text-blue-800 font-semibold underline focus:outline-none print:hidden">
+                            Show Calculation Breakdown
+                        </button>
+                        <div id="name-breakdown" class="mt-3 space-y-2 text-sm bg-blue-100 p-3 rounded-lg hidden">
+                            <!-- Breakdown content populated by JS -->
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+        </div>
+
+        <!-- Message/Error Box (Replaces alert()) -->
+        <div id="message-box" class="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg hidden transition duration-300"></div>
+
+    </div>
+
+    <script>
+        const calculateBtn = document.getElementById('calculateBtn');
+        const resultsDiv = document.getElementById('results');
+        const messageBox = document.getElementById('message-box');
+
+        // Chaldean Numerology Chart for Name Sum (Point 2)
+        const chaldeanMap = {
+            A: 1, I: 1, J: 1, Q: 1, Y: 1,
+            B: 2, K: 2, R: 2,
+            C: 3, G: 3, L: 3, S: 3,
+            D: 4, M: 4, T: 4,
+            E: 5, H: 5, N: 5, X: 5,
+            U: 6, V: 6, W: 6,
+            O: 7, Z: 7,
+            F: 8, P: 8
+        };
+
+        // Stores cell content for DOCX export later (CHANGED from const to let)
+        let loShuCellContents = {};
+
+        // Helper function to reduce a number to a single digit (1-9).
+        function reduceToSingleDigit(num) {
+            let n = parseInt(num);
+            
+            while (n > 9) {
+                let sum = 0;
+                let s = String(n);
+                for (let i = 0; i < s.length; i++) {
+                    sum += parseInt(s.charAt(i));
+                }
+                n = sum;
+            }
+            return n === 0 ? 1 : n;
+        }
+
+        // --- 1. Lo Shu Grid Calculation ---
+        function calculateLoShuGrid(dobString, cn, dn, kn) {
+            const allDigits = dobString.replace(/\//g, '').split('').map(d => parseInt(d)).filter(d => !isNaN(d));
+            const digitCounts = {};
+            allDigits.forEach(d => { digitCounts[d] = (digitCounts[d] || 0) + 1; });
+
+            // CORRECT Lo Shu Sequence: R1(4,9,2), R2(3,5,7), R3(8,1,6)
+            const loShuOrder = [4, 9, 2, 3, 5, 7, 8, 1, 6];
+            
+            const gridContainer = document.getElementById('losu-grid');
+            gridContainer.classList.add('grid');
+            gridContainer.innerHTML = ''; 
+
+            const cnNum = parseInt(cn);
+            const dnNum = parseInt(dn);
+            const knNum = parseInt(kn);
+
+            // Define the labels to be added for each number
+            const labels = [];
+            if (cnNum >= 1 && cnNum <= 9) labels.push({ num: cnNum, text: 'CN', color: 'purple-600' });
+            if (dnNum >= 1 && dnNum <= 9) labels.push({ num: dnNum, text: 'DN', color: 'red-600' });
+            if (knNum >= 1 && knNum <= 9) labels.push({ num: knNum, text: 'KN', color: 'yellow-700' });
+
+            // Reset cell contents map for export (Now works because loShuCellContents is 'let')
+            loShuCellContents = {};
+
+
+            for (const num of loShuOrder) { 
+                const cell = document.createElement('div');
+                cell.classList.add('grid-cell', 'p-2', 'text-center', 'flex-col'); 
+                
+                const isDobActive = digitCounts[num];
+                const numLabels = labels.filter(l => l.num === num);
+                
+                const contentContainer = document.createElement('div');
+                contentContainer.className = 'flex flex-wrap gap-x-1 gap-y-0.5 justify-center items-center w-full min-h-[1.5rem]'; 
+
+                let dobContent = '';
+                let exportContent = ''; // Content string for DOCX
+
+                if (isDobActive) {
+                    // A. Add DOB digits (repeated based on count)
+                    dobContent = Array(digitCounts[num]).fill(String(num)).join(' ');
+                    cell.classList.add('dob-active');
+                    exportContent += `<span style="font-weight: bold; color: #059669; margin-right: 5px;">${dobContent}</span>`;
+                    
+                    const dobSpan = document.createElement('span');
+                    dobSpan.className = 'text-xl font-extrabold text-green-800'; 
+                    dobSpan.textContent = dobContent;
+                    contentContainer.appendChild(dobSpan);
+                }
+
+                // B. Add Core Number labels (e.g., 5CN, 5DN)
+                numLabels.forEach(l => {
+                    const labelSpan = document.createElement('span');
+                    const colorMap = { 'purple-600': '#7c3aed', 'red-600': '#dc2626', 'yellow-700': '#b45309' };
+                    
+                    labelSpan.className = `font-extrabold text-sm sm:text-base text-${l.color}`;
+                    labelSpan.textContent = `${num}${l.text}`; 
+                    contentContainer.appendChild(labelSpan);
+                    
+                    exportContent += `<span style="font-weight: bold; color: ${colorMap[l.color] || '#000000'};">${num}${l.text}</span>`;
+                });
+
+                
+                if (!dobContent && numLabels.length === 0) {
+                    cell.classList.add('text-gray-300', 'font-normal');
+                    contentContainer.textContent = String(num); 
+                    contentContainer.className = 'text-xl font-extrabold text-gray-300 w-full text-center'; 
+                    cell.appendChild(contentContainer);
+                    // Use the number itself for export if cell is empty
+                    exportContent = `<span style="color: #d1d5db;">${num}</span>`; 
+                } else {
+                    cell.appendChild(contentContainer);
+                }
+                
+                // Store the raw HTML content for DOCX export
+                loShuCellContents[num] = exportContent;
+
+                gridContainer.appendChild(cell);
+            }
+        }
+
+        // NEW: Function to generate an HTML table string for DOCX
+        function generateLoShuTableHTML() {
+            // Lo Shu Grid Order by Row: (4, 9, 2), (3, 5, 7), (8, 1, 6)
+            const loShuRows = [
+                [4, 9, 2],
+                [3, 5, 7],
+                [8, 1, 6]
+            ];
+            
+            let tableHtml = '<table border="1" style="width: 300px; border-collapse: collapse; margin: 20px auto; font-size: 10pt;">';
+            const cellStyle = 'padding: 10px; text-align: center; height: 50px; background-color: #f0f0f0; border: 1px solid #374151;';
+            const activeCellStyle = 'background-color: #d1fae5; border: 1px solid #059669;';
+
+            for (const row of loShuRows) {
+                tableHtml += '<tr>';
+                for (const num of row) {
+                    const content = loShuCellContents[num] || `<span style="color: #d1d5db;">${num}</span>`;
+                    const isDobActive = content.includes('style="font-weight: bold; color: #059669'); // Simple check
+                    
+                    tableHtml += `<td style="${cellStyle} ${isDobActive ? activeCellStyle : ''}">`;
+                    tableHtml += `<div style="display: flex; flex-wrap: wrap; justify-content: center; align-items: center; min-height: 20px; gap: 5px;">${content}</div>`;
+                    tableHtml += '</td>';
+                }
+                tableHtml += '</tr>';
+            }
+            tableHtml += '</table>';
+            
+            return tableHtml;
+        }
+
+
+        // --- Message Box and UI Toggler ---
+        function showMessage(text, type = 'red') {
+            messageBox.textContent = text;
+            messageBox.classList.remove('hidden', 'bg-red-100', 'bg-green-100', 'border-red-400', 'border-green-400', 'text-red-700', 'text-green-700');
+            
+            if (type === 'red') {
+                messageBox.classList.add('bg-red-100', 'border-red-400', 'text-red-700');
+            } else if (type === 'green') {
+                messageBox.classList.add('bg-green-100', 'border-green-400', 'text-green-700');
+            }
+        }
+
+        function hideMessage() {
+            messageBox.classList.add('hidden');
+        }
+        
+        // Function to toggle the visibility of the breakdown section
+        window.toggleBreakdown = function(id) {
+            const breakdownElement = document.getElementById(id);
+            breakdownElement.classList.toggle('hidden');
+        }
+        
+        // Helper calculation functions (calculateCN, calculateDN, calculateKN, calculateNameSum, renderNameBreakdown)
+        // ... (These functions remain the same as previous) ...
+
+        // --- 2. Name Sum Calculation (Chaldean System) ---
+        function calculateNameSum(fullName) {
+            const parts = fullName.toUpperCase().trim().split(/\s+/).filter(p => p.length > 0);
+            if (parts.length === 0) { return { finalSum: 0, breakdown: [] }; }
+
+            let totalNameSum = 0;
+            const breakdown = [];
+
+            parts.forEach((part, index) => {
+                let partSum = 0;
+                const letters = part.split('');
+                const values = [];
+
+                letters.forEach(char => {
+                    const value = chaldeanMap[char] || 0; 
+                    partSum += value;
+                    values.push({ char, value });
+                });
+                
+                totalNameSum += partSum;
+
+                breakdown.push({
+                    namePart: part,
+                    label: index === 0 ? "First Name" : (parts.length > 1 && index === parts.length - 1 ? "Last Name" : `Middle Name/Part ${index+1}`),
+                    sum: partSum,
+                    letters: values
+                });
+            });
+            return {
+                finalSum: totalNameSum,
+                breakdown: breakdown
+            };
+        }
+        
+        // Helper function to render the name calculation breakdown in the UI
+        function renderNameBreakdown(breakdown) {
+            const breakdownDiv = document.getElementById('name-breakdown');
+            breakdownDiv.innerHTML = '';
+            
+            breakdown.forEach((item, index) => {
+                const partDiv = document.createElement('div');
+                partDiv.className = 'border-b border-blue-200 pb-2 mb-2 last:border-b-0 last:pb-0';
+                
+                const title = document.createElement('p');
+                title.className = 'font-semibold text-blue-800';
+                title.textContent = `${index + 1}. ${item.label}: ${item.namePart}`;
+                partDiv.appendChild(title);
+                
+                const letterRow = document.createElement('p');
+                letterRow.textContent = `Letters: ${item.letters.map(l => l.char).join(' | ')}`;
+                letterRow.className = 'text-gray-700 mt-1';
+                partDiv.appendChild(letterRow);
+                
+                const valueRow = document.createElement('p');
+                valueRow.textContent = `Values: ${item.letters.map(l => l.value).join(' | ')}`;
+                valueRow.className = 'text-gray-700';
+                partDiv.appendChild(valueRow);
+
+                const sumRow = document.createElement('p');
+                sumRow.className = 'font-bold text-blue-700 mt-1';
+                sumRow.textContent = `Sum: ${item.letters.map(l => l.value).join('+')} = ${item.sum}`;
+                partDiv.appendChild(sumRow);
+            });
+            
+            const finalSum = breakdown.reduce((acc, curr) => acc + curr.sum, 0);
+            const totalRow = document.createElement('p');
+            totalRow.className = 'text-lg font-extrabold text-blue-900 pt-2 border-t border-blue-300';
+            totalRow.textContent = `TOTAL NAME VALUE: ${breakdown.map(b => b.sum).join(' + ')} = ${finalSum}`;
+            breakdownDiv.appendChild(totalRow);
+        }
+
+        // --- 3. Destiny Number (DN) Calculation ---
+        function calculateDN(dobString) {
+            const digits = dobString.replace(/\//g, '').split('').map(d => parseInt(d));
+            let totalSum = digits.reduce((a, b) => a + b, 0);
+            return reduceToSingleDigit(totalSum);
+        }
+
+        // --- 4. Core Number (CN) Calculation ---
+        function calculateCN(dobString) {
+            const dayString = dobString.substring(0, 2);
+            const d1 = parseInt(dayString.charAt(0));
+            const d2 = parseInt(dayString.charAt(1));
+
+            let totalSum = d1 + d2;
+            return reduceToSingleDigit(totalSum);
+        }
+
+        // --- 5. Kuan Number (KN) Calculation ---
+        function calculateKN(dobString, gender) {
+            const yearString = dobString.substring(6, 10); 
+            const yearDigits = yearString.split('').map(d => parseInt(d));
+            
+            let ySum = yearDigits.reduce((a, b) => a + b, 0);
+            ySum = reduceToSingleDigit(ySum);
+
+            let knResult = 0;
+            let formulaText = "";
+            
+            if (gender === 'Male') {
+                knResult = 11 - ySum;
+                formulaText = `Male formula: (11 - ${ySum}) = ${knResult}`;
+            } else { 
+                knResult = 4 + ySum; 
+                formulaText = `Female formula: (4 + ${ySum}) = ${knResult}`;
+            }
+
+            const finalKN = reduceToSingleDigit(knResult);
+
+            document.getElementById('knFormula').textContent = `Calculated based on your birth year (${yearString}). Formula used: ${formulaText}. Final KN: ${finalKN}.`;
+
+            return finalKN;
+        }
+        
+        // --- Export Handlers ---
+        // PDF Handler removed as requested.
+
+        // DOCX/Word Export Handler (Saves HTML as a .doc file)
+        document.getElementById('exportWordBtn').addEventListener('click', () => {
+            // 1. Ensure breakdown is expanded so it's included in the report
+            const breakdownElement = document.getElementById('name-breakdown');
+            breakdownElement.classList.remove('hidden');
+
+            // 2. Generate the reliable HTML table for the Lo Shu Grid
+            const loShuTableHtml = generateLoShuTableHTML();
+            
+            // 3. Get the inner HTML of the results section (excluding the Lo Shu Grid section for replacement)
+            const resultsContent = document.getElementById('results').innerHTML;
+            const fullName = document.getElementById('fullName').value.trim() || 'Numerology_Report';
+            
+            // Temporary container to modify the results HTML
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = resultsContent;
+
+            // 4. Find the Lo Shu Grid container within the temporary content
+            const loShuSection = tempDiv.querySelector('.lg\\:col-span-1');
+            if (loShuSection) {
+                // Replace the entire contents of the Lo Shu Grid container with the robust HTML Table
+                loShuSection.innerHTML = `
+                    <h3 style="font-size: 16pt; font-weight: 600; color: #4b5563; margin-top: 20px; text-align: center;">1. Lo Shu Grid (Based on DOB)</h3>
+                    ${loShuTableHtml}
+                    <p style="text-align: center; font-size: 9pt; color: #6b7280; margin-top: 5px;">DOB digits (Green background), Core numbers (e.g., 5CN, 5DN, 5KN).</p>
+                    ${tempDiv.querySelector('#missingNumbers').outerHTML}
+                `;
+            }
+            
+            // 5. Construct the final DOCX HTML
+            const finalResultsHtml = tempDiv.innerHTML;
+
+            const docxHtmlContent = `
+                <html>
+                <head>
+                    <meta charset="utf-8" />
+                    <title>Numerology Report for ${fullName}</title>
+                    <style>
+                        /* Minimal styles for Word to interpret */
+                        body { font-family: 'Inter', sans-serif; margin: 40px; }
+                        h2 { font-size: 24pt; font-weight: bold; color: #1f2937; border-bottom: 2px solid #059669; padding-bottom: 5px; margin-bottom: 20px; text-align: center; }
+                        h3 { font-size: 16pt; font-weight: 600; color: #4b5563; margin-top: 20px; }
+                        p { margin-bottom: 8px; line-height: 1.5; }
+                        
+                        /* Style for core number boxes */
+                        .bg-purple-50, .bg-red-50, .bg-yellow-50, .bg-blue-50 { 
+                            padding: 15px; 
+                            border-radius: 8px; 
+                            margin-bottom: 15px; 
+                            border: 1px solid #ddd;
+                        }
+                        .text-3xl { font-size: 20pt; font-weight: bold; }
+                    </style>
+                </head>
+                <body>
+                    ${finalResultsHtml}
+                </body>
+                </html>
+            `;
+
+            const docxBlob = new Blob([docxHtmlContent], {
+                type: 'application/msword;charset=utf-8'
+            });
+
+            // Create a link element to trigger the download
+            const url = URL.createObjectURL(docxBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            const filename = (fullName.replace(/[^a-z0-9]/gi, '_').toLowerCase() || 'report') + '_numerology_report.doc';
+            link.download = filename;
+
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            
+            // 6. Re-hide breakdown after download
+            breakdownElement.classList.add('hidden');
+        });
+
+        // --- Main Calculation Handler ---
+        function handleCalculate() {
+            const fullName = document.getElementById('fullName').value.trim();
+            const dob = document.getElementById('dob').value.trim();
+            const gender = document.querySelector('input[name="gender"]:checked')?.value;
+
+            if (!fullName || !dob || !gender) {
+                showMessage('Please fill in all required fields (Name, DOB, and Gender).', 'red');
+                return;
+            }
+
+            const dobRegex = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+            if (!dobRegex.test(dob)) {
+                showMessage('Please enter Date of Birth in the required DD/MM/YYYY format.', 'red');
+                return;
+            }
+            
+            const parts = dob.match(dobRegex);
+            const day = parseInt(parts[1], 10);
+            const month = parseInt(parts[2], 10);
+            const year = parseInt(parts[3], 10);
+
+            if (day < 1 || day > 31 || month < 1 || month > 12 || year < 1000 || year > new Date().getFullYear()) {
+                showMessage('Please enter a valid Date of Birth.', 'red');
+                return;
+            }
+
+            hideMessage();
+
+            try {
+                // Calculate Core Numbers
+                const cn = calculateCN(dob);
+                document.getElementById('coreNumberResult').textContent = cn;
+
+                const dn = calculateDN(dob);
+                document.getElementById('destinyNumberResult').textContent = dn;
+
+                const kn = calculateKN(dob, gender);
+                document.getElementById('kuanNumberResult').textContent = kn;
+                
+                // Populate Lo Shu Grid (this also populates loShuCellContents for export)
+                calculateLoShuGrid(dob, cn, dn, kn);
+
+                // --- Missing Numbers Calculation ---
+                const allDigitsInDob = dob.replace(/\//g, '').split('').map(d => parseInt(d)).filter(d => !isNaN(d));
+                const presentDigits = new Set(allDigitsInDob);
+                const missingDigits = [];
+                for (let i = 1; i <= 9; i++) {
+                    if (!presentDigits.has(i)) {
+                        missingDigits.push(i);
+                    }
+                }
+                
+                const missingNumbersElement = document.getElementById('missingNumbers');
+                if (missingDigits.length > 0) {
+                    missingNumbersElement.innerHTML = `<span class="font-bold text-red-600">Missing Numbers:</span> <span class="text-red-800 font-extrabold">${missingDigits.join(', ')}</span>`;
+                    missingNumbersElement.classList.add('bg-red-50');
+                    missingNumbersElement.classList.remove('bg-green-50');
+                } else {
+                    missingNumbersElement.innerHTML = `<span class="font-bold text-green-600">Missing Numbers:</span> <span class="text-green-800 font-extrabold">None! All 9 numbers are present.</span>`;
+                    missingNumbersElement.classList.add('bg-green-50');
+                    missingNumbersElement.classList.remove('bg-red-50');
+                }
+
+                // Name Sum
+                const nameSumData = calculateNameSum(fullName);
+                document.getElementById('nameSumResult').textContent = nameSumData.finalSum;
+                renderNameBreakdown(nameSumData.breakdown);
+
+                resultsDiv.classList.remove('hidden');
+
+            } catch (error) {
+                console.error("Calculation Error:", error);
+                showMessage('An unexpected error occurred during calculation. Please check your inputs.', 'red');
+            }
+        }
+
+        calculateBtn.addEventListener('click', handleCalculate);
+    </script>
+</body>
+</html>
